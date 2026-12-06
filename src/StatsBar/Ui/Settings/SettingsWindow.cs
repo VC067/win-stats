@@ -37,6 +37,7 @@ public sealed class SettingsWindow : Window
     private StripDensity _density;
     private bool _showLabels;
     private bool _thresholdColors;
+    private bool _boldText;
     private StripSpacing _spacing;
     private StripArrangement _arrangement;
 
@@ -82,6 +83,7 @@ public sealed class SettingsWindow : Window
         _density = settings.Density;
         _showLabels = settings.ShowLabels;
         _thresholdColors = settings.ThresholdColors;
+        _boldText = settings.BoldText;
         _spacing = settings.Spacing;
         _arrangement = settings.Arrangement;
         _palette = ThemePalette.For(ThemeService.UseDarkCards(settings.Theme));
@@ -397,6 +399,25 @@ public sealed class SettingsWindow : Window
         widgetsPanel.Children.Add(thresholdCheck);
 
         widgetsPanel.Children.Add(Spacer());
+        var boldCheck = new CheckBox
+        {
+            Content = "Bold text",
+            IsChecked = _boldText
+        };
+        boldCheck.Checked += (_, _) =>
+        {
+            _boldText = true;
+            RefreshPreview();
+        };
+        boldCheck.Unchecked += (_, _) =>
+        {
+            _boldText = false;
+            RefreshPreview();
+        };
+        StyleCheck(boldCheck);
+        widgetsPanel.Children.Add(boldCheck);
+
+        widgetsPanel.Children.Add(Spacer());
         widgetsPanel.Children.Add(Label("Spacing"));
         _spacingCombo = new ComboBox { Margin = new Thickness(0, 4, 0, 0) };
         _spacingCombo.Items.Add(StripSpacing.Compact);
@@ -542,6 +563,7 @@ public sealed class SettingsWindow : Window
         _settings.Density = _density;
         _settings.ShowLabels = true;
         _settings.ThresholdColors = _thresholdColors;
+        _settings.BoldText = _boldText;
         _settings.Spacing = _spacing;
         _settings.Arrangement = _arrangement;
         _settings.CombinedItem = false;
@@ -704,6 +726,7 @@ public sealed class SettingsWindow : Window
             Density = _density,
             ShowLabels = _showLabels,
             ThresholdColors = _thresholdColors,
+            BoldText = _boldText,
             Spacing = _spacing,
             Arrangement = _arrangement,
             CombinedItem = false,
@@ -716,7 +739,7 @@ public sealed class SettingsWindow : Window
         if (dpi == 0)
             dpi = 96;
         var height = Math.Max(48, (int)Math.Round(48 * dpi / 96.0));
-        var image = StripRenderer.RenderPreview(widgets, height, dpi, ThemeService.TaskbarIsLight(), draft.ThresholdColors, draft.Spacing, draft.WidthCapPixels);
+        var image = StripRenderer.RenderPreview(widgets, height, dpi, ThemeService.TaskbarIsLight(), draft.ThresholdColors, draft.Spacing, draft.WidthCapPixels, draft.BoldText);
         _previewImage.Source = image;
         _previewWidthText.Text = image.PixelWidth + " px";
     }

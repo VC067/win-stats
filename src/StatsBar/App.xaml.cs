@@ -222,7 +222,7 @@ public partial class App : Application
         _latest = snapshots;
         var widgets = StripComposer.Compose(_settings, snapshots);
         _strip.CurrentAnchor = _settings.Anchor;
-        _strip.Update(widgets, ThemeService.TaskbarIsLight(), _settings.ThresholdColors, _settings.Spacing, _settings.WidthCapPixels);
+        _strip.Update(widgets, ThemeService.TaskbarIsLight(), _settings.ThresholdColors, _settings.Spacing, _settings.WidthCapPixels, _settings.BoldText);
         MaintainPlacement();
         if (_card is { IsVisible: true } && _openModule is ModuleId open)
         {

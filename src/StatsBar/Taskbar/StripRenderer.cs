@@ -133,8 +133,9 @@ public static class StripRenderer
     private static Fonts? _cachedFonts;
     private static uint _cachedFontsDpi;
     private static int _cachedFontsHeight;
+    private static bool _cachedFontsBold;
 
-    public static StripLayoutResult Layout(IReadOnlyList<StripWidget> widgets, int height, uint dpi, StripSpacing spacing, int widthCapPixels)
+    public static StripLayoutResult Layout(IReadOnlyList<StripWidget> widgets, int height, uint dpi, StripSpacing spacing, int widthCapPixels, bool boldText = true)
     {
         if (dpi == 0)
             dpi = 96;
@@ -142,10 +143,10 @@ public static class StripRenderer
             height = 48;
         _ = widthCapPixels;
 
-        return Measure(widgets.Select(Clone).ToList(), height, dpi, spacing);
+        return Measure(widgets.Select(Clone).ToList(), height, dpi, spacing, boldText);
     }
 
-    public static unsafe void Draw(IntPtr dc, IntPtr bits, int width, int height, PlacedWidget[] placed, int hoverIndex, bool lightTaskbar, bool thresholdColors, uint dpi, StripSpacing spacing)
+    public static unsafe void Draw(IntPtr dc, IntPtr bits, int width, int height, PlacedWidget[] placed, int hoverIndex, bool lightTaskbar, bool thresholdColors, uint dpi, StripSpacing spacing, bool boldText = true)
     {
         if (dpi == 0)
             dpi = 96;
@@ -156,7 +157,7 @@ public static class StripRenderer
         pixels.Clear();
 
         SetBkMode(dc, Transparent);
-        var fonts = GetFonts(dpi, height);
+        var fonts = GetFonts(dpi, height, boldText);
         for (var index = 0; index < placed.Length; index++)
             DrawWidget(dc, bits, width, height, placed[index], fonts, lightTaskbar, thresholdColors, dpi, spacing);
 
@@ -174,11 +175,11 @@ public static class StripRenderer
                 pixels[index] = 1 << 24;
     }
 
-    public static System.Windows.Media.Imaging.BitmapSource RenderPreview(IReadOnlyList<StripWidget> widgets, int height, uint dpi, bool lightTaskbar, bool thresholdColors, StripSpacing spacing, int widthCapPixels)
+    public static System.Windows.Media.Imaging.BitmapSource RenderPreview(IReadOnlyList<StripWidget> widgets, int height, uint dpi, bool lightTaskbar, bool thresholdColors, StripSpacing spacing, int widthCapPixels, bool boldText = true)
     {
-        var layout = Layout(widgets, height, dpi, spacing, widthCapPixels);
+        var layout = Layout(widgets, height, dpi, spacing, widthCapPixels, boldText);
         var width = Math.Max(1, layout.Width);
-        var pixels = RenderPixels(layout.Widgets, width, height, dpi, lightTaskbar, thresholdColors, spacing);
+        var pixels = RenderPixels(layout.Widgets, width, height, dpi, lightTaskbar, thresholdColors, spacing, boldText);
         CompositeBackdrop(pixels, lightTaskbar);
 
         var source = System.Windows.Media.Imaging.BitmapSource.Create(
@@ -194,12 +195,12 @@ public static class StripRenderer
         return source;
     }
 
-    private static StripLayoutResult Measure(List<StripWidget> widgets, int height, uint dpi, StripSpacing spacing)
+    private static StripLayoutResult Measure(List<StripWidget> widgets, int height, uint dpi, StripSpacing spacing, bool boldText)
     {
         var metrics = MetricsFor(height, dpi, spacing);
         var screen = GetDC(IntPtr.Zero);
         var memory = CreateCompatibleDC(screen);
-        var fonts = GetFonts(dpi, height);
+        var fonts = GetFonts(dpi, height, boldText);
         try
         {
             var placed = new PlacedWidget[widgets.Count];
@@ -229,16 +230,17 @@ public static class StripRenderer
         }
     }
 
-    private static Fonts GetFonts(uint dpi, int height)
+    private static Fonts GetFonts(uint dpi, int height, bool bold)
     {
-        if (_cachedFonts != null && _cachedFontsDpi == dpi && _cachedFontsHeight == height)
+        if (_cachedFonts != null && _cachedFontsDpi == dpi && _cachedFontsHeight == height && _cachedFontsBold == bold)
             return _cachedFonts;
 
         _cachedFonts?.Dispose();
         _reservedRateFont = IntPtr.Zero;
-        _cachedFonts = Fonts.Create(dpi, height);
+        _cachedFonts = Fonts.Create(dpi, height, bold);
         _cachedFontsDpi = dpi;
         _cachedFontsHeight = height;
+        _cachedFontsBold = bold;
         return _cachedFonts;
     }
 
@@ -290,7 +292,7 @@ public static class StripRenderer
         return widget.Stacked ? Math.Max(label, lines) : label + metrics.Inner + lines;
     }
 
-    private static byte[] RenderPixels(PlacedWidget[] placed, int width, int height, uint dpi, bool lightTaskbar, bool thresholdColors, StripSpacing spacing)
+    private static byte[] RenderPixels(PlacedWidget[] placed, int width, int height, uint dpi, bool lightTaskbar, bool thresholdColors, StripSpacing spacing, bool boldText)
     {
         var pixels = new byte[width * height * 4];
         var screen = GetDC(IntPtr.Zero);
@@ -305,7 +307,7 @@ public static class StripRenderer
         var previous = SelectObject(memory, dib);
         try
         {
-            Draw(memory, bits, width, height, placed, -1, lightTaskbar, thresholdColors, dpi, spacing);
+            Draw(memory, bits, width, height, placed, -1, lightTaskbar, thresholdColors, dpi, spacing, boldText);
             Marshal.Copy(bits, pixels, 0, pixels.Length);
         }
         finally
@@ -780,10 +782,11 @@ public static class StripRenderer
             Value = value;
         }
 
-        public static Fonts Create(uint dpi, int height)
+        public static Fonts Create(uint dpi, int height, bool bold)
         {
             var valuePt = height >= (int)Math.Round(56 * (dpi / 96d)) ? 12 : 11;
-            return new Fonts(CreateFont(-MulDiv(10, (int)dpi, 72), 600), CreateFont(-MulDiv(valuePt, (int)dpi, 72), 600));
+            var weight = bold ? 600 : 400;
+            return new Fonts(CreateFont(-MulDiv(10, (int)dpi, 72), weight), CreateFont(-MulDiv(valuePt, (int)dpi, 72), weight));
         }
 
         public void Dispose()

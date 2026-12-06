@@ -95,6 +95,8 @@ public sealed class AppSettings
 
     public StripSpacing Spacing { get; set; } = StripSpacing.Compact;
 
+    public bool BoldText { get; set; } = true;
+
     public StripArrangement Arrangement { get; set; } = StripArrangement.Beside;
 
     public bool CombinedItem { get; set; } = true;

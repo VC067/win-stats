@@ -42,6 +42,7 @@ public sealed class StripHost : IDisposable
     private bool _lightTaskbar;
     private bool _thresholdColors = true;
     private StripSpacing _spacing = StripSpacing.Compact;
+    private bool _boldText = true;
     private int _widthCap;
     private bool _trackingLeave;
     private bool _presenting;
@@ -122,12 +123,13 @@ public sealed class StripHost : IDisposable
         return true;
     }
 
-    public void Update(IReadOnlyList<StripWidget> widgets, bool lightTaskbar, bool thresholdColors, StripSpacing spacing, int widthCapPixels)
+    public void Update(IReadOnlyList<StripWidget> widgets, bool lightTaskbar, bool thresholdColors, StripSpacing spacing, int widthCapPixels, bool boldText)
     {
         _widgets = widgets;
         _lightTaskbar = lightTaskbar;
         _thresholdColors = thresholdColors;
         _spacing = spacing;
+        _boldText = boldText;
         _widthCap = widthCapPixels;
         UpdateTrayTip();
         Relayout();
@@ -199,7 +201,7 @@ public sealed class StripHost : IDisposable
         var dpi = NativeMethods.GetDpiForWindow(_hwnd);
         if (dpi == 0)
             dpi = 96;
-        var layout = StripRenderer.Layout(_widgets, _layoutHeight, dpi, _spacing, _widthCap);
+        var layout = StripRenderer.Layout(_widgets, _layoutHeight, dpi, _spacing, _widthCap, _boldText);
         _placed = layout.Widgets;
         DesiredWidth = Math.Max(80, layout.Width);
     }
@@ -217,7 +219,7 @@ public sealed class StripHost : IDisposable
     private string Signature()
     {
         var builder = new StringBuilder();
-        builder.Append(_hover).Append(_lightTaskbar ? 'L' : 'D').Append((int)_spacing).Append(_widthCap).Append(_thresholdColors ? 'T' : 'N');
+        builder.Append(_hover).Append(_lightTaskbar ? 'L' : 'D').Append((int)_spacing).Append(_widthCap).Append(_thresholdColors ? 'T' : 'N').Append(_boldText ? 'B' : 'R');
         foreach (var placed in _placed)
         {
             var item = placed.Widget;
@@ -484,7 +486,7 @@ public sealed class StripHost : IDisposable
             var dpi = NativeMethods.GetDpiForWindow(_hwnd);
             if (dpi == 0)
                 dpi = 96;
-            StripRenderer.Draw(_frameDc, _frameBits, width, height, _placed, _hover, _lightTaskbar, _thresholdColors, dpi, _spacing);
+            StripRenderer.Draw(_frameDc, _frameBits, width, height, _placed, _hover, _lightTaskbar, _thresholdColors, dpi, _spacing, _boldText);
             StripRenderer.ApplyHitMask(_frameBits, width, height);
 
             var origin = new NativePoint();
