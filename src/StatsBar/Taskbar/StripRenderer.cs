@@ -235,6 +235,7 @@ public static class StripRenderer
             return _cachedFonts;
 
         _cachedFonts?.Dispose();
+        _reservedRateFont = IntPtr.Zero;
         _cachedFonts = Fonts.Create(dpi, height);
         _cachedFontsDpi = dpi;
         _cachedFontsHeight = height;
@@ -252,7 +253,7 @@ public static class StripRenderer
             {
                 var part = widget.Parts[index];
                 var partLabel = TextWidth(dc, fonts.Label, part.Label);
-                var partValue = TextWidth(dc, fonts.Value, part.Value);
+                var partValue = ValueWidth(dc, fonts.Value, part.Value);
                 var segmentWidth = widget.Stacked
                     ? Math.Max(partLabel, partValue)
                     : partLabel + metrics.Inner + partValue;
@@ -265,7 +266,7 @@ public static class StripRenderer
             return (cursor - origin, parts);
         }
 
-        var valueWidth = TextWidth(dc, fonts.Value, widget.Value);
+        var valueWidth = ValueWidth(dc, fonts.Value, widget.Value);
         var labelWidth = TextWidth(dc, fonts.Label, widget.Label);
         var textWidth = widget.Stacked
             ? Math.Max(valueWidth, labelWidth)
@@ -283,7 +284,7 @@ public static class StripRenderer
 
     private static int SpeedWidth(IntPtr dc, Fonts fonts, StripWidget widget, Metrics metrics)
     {
-        var text = Math.Max(TextWidth(dc, fonts.Value, widget.Value), TextWidth(dc, fonts.Value, widget.SecondaryValue));
+        var text = Math.Max(ValueWidth(dc, fonts.Value, widget.Value), ValueWidth(dc, fonts.Value, widget.SecondaryValue));
         var lines = metrics.Dot + metrics.Inner + text;
         var label = TextWidth(dc, fonts.Label, widget.Label);
         return widget.Stacked ? Math.Max(label, lines) : label + metrics.Inner + lines;
@@ -528,6 +529,30 @@ public static class StripRenderer
             }
         }
     }
+
+    // Rates change width every tick (e.g. "500 B/s" -> "7.1 KB/s"), which would shift
+    // every module after them. Reserve the widest rate so the module keeps one width.
+    private static int ValueWidth(IntPtr dc, IntPtr font, string text)
+    {
+        var width = TextWidth(dc, font, text);
+        return FormatText.IsRate(text) ? Math.Max(width, ReservedRateWidth(dc, font)) : width;
+    }
+
+    private static int ReservedRateWidth(IntPtr dc, IntPtr font)
+    {
+        if (_reservedRateFont == font)
+            return _reservedRateWidth;
+
+        var widest = 0;
+        foreach (var sample in FormatText.WidestRates)
+            widest = Math.Max(widest, TextWidth(dc, font, sample));
+        _reservedRateFont = font;
+        _reservedRateWidth = widest;
+        return widest;
+    }
+
+    private static IntPtr _reservedRateFont;
+    private static int _reservedRateWidth;
 
     private static int TextWidth(IntPtr dc, IntPtr font, string text)
     {

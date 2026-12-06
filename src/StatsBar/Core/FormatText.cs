@@ -28,15 +28,33 @@ public static class FormatText
 
     public static string Rate(double bytesPerSecond)
     {
+        // Units switch at 1000 and values of 100+ drop the decimal, so a rate never
+        // grows past three digits plus unit ("999 KB/s", "99.9 MB/s"). The taskbar
+        // reserves that width up front so the strip does not shift as rates change.
         if (bytesPerSecond < 0 || double.IsNaN(bytesPerSecond))
             bytesPerSecond = 0;
-        if (bytesPerSecond < 1024)
+        if (Math.Round(bytesPerSecond) < 1000)
             return $"{bytesPerSecond:0} B/s";
-        if (bytesPerSecond < 1024d * 1024d)
-            return $"{bytesPerSecond / 1024d:0.0} KB/s";
-        if (bytesPerSecond < 1024d * 1024d * 1024d)
-            return $"{bytesPerSecond / (1024d * 1024d):0.0} MB/s";
-        return $"{bytesPerSecond / (1024d * 1024d * 1024d):0.00} GB/s";
+
+        var value = bytesPerSecond / 1024d;
+        foreach (var unit in RateUnits)
+        {
+            if (Math.Round(value) < 1000 || unit == RateUnits[^1])
+                return Math.Round(value, 1) >= 100 ? $"{value:0} {unit}" : $"{value:0.0} {unit}";
+            value /= 1024d;
+        }
+
+        return $"{value:0} {RateUnits[^1]}";
+    }
+
+    private static readonly string[] RateUnits = ["KB/s", "MB/s", "GB/s"];
+
+    /// <summary>The widest strings <see cref="Rate"/> can produce below 1000 GB/s.</summary>
+    public static readonly string[] WidestRates = ["999 B/s", "999 KB/s", "99.9 KB/s", "999 MB/s", "99.9 MB/s", "999 GB/s", "99.9 GB/s"];
+
+    public static bool IsRate(string? text)
+    {
+        return text != null && text.EndsWith("/s", StringComparison.Ordinal);
     }
 
     public static string Frequency(double mhz)
